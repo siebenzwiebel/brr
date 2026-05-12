@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Scheiben-Spektrum</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header>
+    <h1>Scheiben-Spektrum</h1>
+    <div class="controls">
+      <button id="micBtn" class="primary">Mikrofon starten</button>
+      <span id="status" class="status">bereit</span>
+      <label class="inline">
+        Empfindlichkeit
+        <input id="sensitivity" type="range" min="1.2" max="6" step="0.1" value="2.5" />
+      </label>
+      <label class="inline">
+        FFT
+        <select id="fftSize">
+          <option value="2048">2048</option>
+          <option value="4096" selected>4096</option>
+          <option value="8192">8192</option>
+          <option value="16384">16384</option>
+        </select>
+      </label>
+    </div>
+  </header>
+
+  <main>
+    <section class="viz">
+      <div class="panel">
+        <h2>Live-Spektrum <span id="liveInfo" class="hint"></span></h2>
+        <canvas id="spectrumCanvas" width="900" height="220"></canvas>
+      </div>
+      <div class="panel">
+        <h2>Wasserfall <span class="hint">(neueste rechts)</span></h2>
+        <canvas id="waterfallCanvas" width="900" height="180"></canvas>
+      </div>
+      <div class="panel">
+        <h2>Eingefrorenes Spektrum <span id="frozenInfo" class="hint">(noch kein Anschlag)</span></h2>
+        <canvas id="frozenCanvas" width="900" height="220"></canvas>
+        <div id="frozenMeta" class="meta"></div>
+      </div>
+    </section>
+
+    <aside class="sidebar">
+      <div class="panel">
+        <h2>Aufnahme</h2>
+        <p class="hint">Wähle einen Namen, schlage die Scheibe an. Der nächste erkannte Anschlag wird gespeichert.</p>
+        <div class="row">
+          <input id="recName" type="text" placeholder="z.B. Stern A" />
+          <button id="recordBtn">Aufnehmen</button>
+        </div>
+        <p class="hint" id="recHint"></p>
+      </div>
+
+      <div class="panel">
+        <h2>Bibliothek</h2>
+        <p class="hint">Eigene Templates werden lokal im Browser gespeichert.</p>
+        <ul id="templateList" class="templates"></ul>
+        <div class="row">
+          <button id="exportBtn">Export JSON</button>
+          <button id="importBtn">Import</button>
+          <input id="importFile" type="file" accept="application/json" hidden />
+          <button id="clearBtn" class="danger">Eigene löschen</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Match</h2>
+        <p class="hint">Nach jedem Anschlag werden beide Methoden parallel berechnet.</p>
+        <table id="matchTable" class="match">
+          <thead>
+            <tr><th>Template</th><th>Peaks</th><th>Cosinus</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <div class="panel hint-panel">
+        <h2>Hinweise</h2>
+        <ul class="hint">
+          <li>Ruhige Umgebung, gleicher Anschlagspunkt, ähnliche Distanz zum Mic.</li>
+          <li>Peak-Methode vergleicht die Top-Resonanzfrequenzen — robust gegen Lautstärke.</li>
+          <li>Cosinus vergleicht die gesamte Spektrumform — empfindlicher, dafür reicher.</li>
+          <li>Die mitgelieferten Defaults sind nur Demo-Werte; ersetze sie mit eigenen Aufnahmen.</li>
+        </ul>
+      </div>
+    </aside>
+  </main>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
