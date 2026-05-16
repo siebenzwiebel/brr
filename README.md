@@ -1,38 +1,55 @@
 # Scheiben-Spektrum
 
-Statische Webapp, die das Spektrum eines Raum-Mics live anzeigt, Anschläge
-automatisch erkennt und das eingefrorene Spektrum mit einer Bibliothek von
-Referenz-„Scheiben" abgleicht.
+Statische Web-App für die Live-Erfassung und das Fingerprinting akustischer
+Resonanzen — gedacht für die Idee „Scheibe auf Stift anschnippen und am
+Spektrum erkennen, welche es war".
 
-## Funktionen
+## Features
 
-- **Live-FFT** (log-Frequenzachse, dB-Skala) und scrollender **Wasserfall**
-- **Onset-Erkennung** per Spectral-Flux mit adaptivem Schwellwert
-- **Eingefrorenes Spektrum** mit markierten Top-Resonanzpeaks
-- **Template-Bibliothek**: mitgelieferte Demo-Spektren plus eigene Aufnahmen
-  (lokal im Browser via `localStorage`); Export/Import als JSON
-- **Zwei Match-Methoden parallel:**
-  - **Peak-Abgleich** in Cent-Distanz über die Top-Resonanzen
-    (amplituden­gewichtet, symmetrisch)
-  - **Kosinus-Ähnlichkeit** der L2-normierten Log-Spektren
+- **Live-FFT** auf log-Frequenzachse plus **Wasserfall** (`getImageData`-basiert,
+  Hi-DPI-scharf)
+- **Onset-Erkennung** auf √Power-Spectral-Flux mit Welford-Running-Stats; das
+  Trigger-Fenster sucht den Peak-Flux-Frame statt blind über mehrere Frames
+  zu mitteln
+- **Audition**: der Anschlag wird aus einem Ring-Puffer der letzten Sekunden
+  rekonstruiert und kann per Knopfdruck noch einmal abgespielt werden
+- **Template-Bibliothek** mit eigenen Aufnahmen, lokal im Browser
+  (`localStorage`); Import/Export mit voller Validierung
+- **Match-Engine** mit zwei Scores nebeneinander:
+  - **Peaks**: Top-Resonanzen, symmetrischer NN-Match in Cent-Distanz
+    (musikalisch-log), amplitudengewichtet mit log-amp-Toleranz
+  - **Spektrum**: Whitened Log-Magnitude (lokale-Median-Subtraktion + L2),
+    Cosinus mit ±100 Cent Cross-Correlation für robuste Treffer trotz kleiner
+    Stimmungs­drifts
+- "Kein guter Treffer"-Banner unterhalb der Schwelle, mit klarer Visualisierung
 
 ## Hosten
 
-GitHub Pages: einfach den Branch als Source freigeben, die App lädt direkt
-`index.html`. Es gibt keinen Build-Schritt; nur statische ES-Module.
+GitHub Pages: Branch als Source freigeben, Folder `/`. Kein Build-Schritt,
+nur statische ES-Module. `.nojekyll` ist enthalten.
 
 ## Bedienung
 
-1. „Mikrofon starten" klicken, Browser-Permission erlauben.
-2. Scheibe anschlagen — das Spektrum unten friert ein, Peaks werden markiert,
-   die Match-Tabelle aktualisiert sich.
-3. Eigene Scheiben einlernen: Name eingeben, „Aufnehmen" klicken, dann
-   anschlagen — der nächste erkannte Anschlag wird als Template gespeichert.
+1. **Mikrofon starten** klicken, Browser-Permission erlauben.
+2. Scheibe anschlagen. Der Anschlag wird automatisch erkannt, das eingefrorene
+   Spektrum erscheint zusammen mit der Match-Tabelle.
+3. **Speichern** (mit Name) legt den Anschlag als Template in der Bibliothek
+   ab. **Anhören** spielt den Audio-Snapshot. **Verwerfen** löscht nur die
+   Anzeige — wird auch durch den nächsten Anschlag automatisch ersetzt.
+4. Bibliothek kann jederzeit per **Export JSON** gesichert werden.
 
-## Hinweise
+## Konsistenz beim Aufnehmen
 
-- Die mitgelieferten Defaults (Kreis/Quadrat/Stern/Dreieck) sind nur Demo-
-  Konstellationen, keine echten Messdaten. Für brauchbare Treffer eigene
-  Templates aufnehmen.
-- Konsistente Anschlagsstelle, Anschlagsstärke und Mic-Distanz erhöhen die
-  Trefferquote deutlich — insbesondere für die Kosinus-Methode.
+Für brauchbare Treffer:
+
+- gleichbleibender Anschlagspunkt &amp; -härte
+- konstante Distanz zum Mikrofon
+- ruhige Umgebung (Lüfter, Stimmen drücken den Flux-Baseline hoch)
+- bei langen Sessions mehrere Aufnahmen pro Scheibe einlernen — die App
+  matcht gegen alle Templates
+
+## Match-Schwellen
+
+- ≥ 70 % kombiniert (60 % Spektrum + 40 % Peaks) → "Treffer"
+- 45–70 % → "wahrscheinlich"
+- &lt; 45 % → "kein guter Treffer"
