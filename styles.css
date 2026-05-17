@@ -21,6 +21,8 @@
 }
 
 * { box-sizing: border-box; }
+/* Always honour the hidden attribute even on flex/grid elements. */
+[hidden] { display: none !important; }
 html, body { margin: 0; padding: 0; }
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -165,7 +167,11 @@ button.ghost:hover:not(:disabled) {
   border-color: var(--grid);
   color: var(--fg);
 }
-button.danger { color: var(--danger); border-color: transparent; background: transparent; }
+button.danger {
+  color: var(--danger);
+  border-color: var(--grid);
+  background: transparent;
+}
 button.danger:hover:not(:disabled) {
   border-color: var(--danger);
   background: var(--danger-bg);
@@ -451,10 +457,12 @@ main {
   align-items: center;
 }
 .disc-detail .photo-row .thumb {
-  width: 56px; height: 56px;
+  width: 64px; height: 64px;
 }
+.disc-detail .photo-row .thumb.placeholder { font-size: 24px; }
 .disc-detail .photo-row .actions {
-  display: flex; gap: 4px; flex-wrap: wrap;
+  display: flex; gap: 6px; flex-wrap: wrap;
+  flex: 1;
 }
 .disc-detail .notes { width: 100%; font-size: 12px; }
 .disc-detail .takes-list {
@@ -473,6 +481,10 @@ main {
   font-size: 11px;
   color: var(--muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.disc-detail .del-disc-btn {
+  align-self: flex-start;
+  margin-top: 4px;
 }
 .del-icon {
   background: transparent;

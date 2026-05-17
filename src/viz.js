@@ -76,6 +76,8 @@ export function drawSpectrum(canvas, dbSpectrum, sampleRate, opts = {}) {
     ctx.beginPath();
     ctx.moveTo(0, y); ctx.lineTo(w, y);
     ctx.stroke();
+    // skip the bottom-most label — overlaps the freq labels at h-2
+    if (db === DB_MIN) continue;
     ctx.fillStyle = "rgba(230,237,243,0.45)";
     ctx.fillText(db + " dB", 4, y - 2);
   }
@@ -165,7 +167,7 @@ export class Waterfall {
 
     this.buf.width = this.bw;
     this.buf.height = this.bh;
-    this.bctx = this.buf.getContext("2d");
+    this.bctx = this.buf.getContext("2d", { willReadFrequently: true });
     this.bctx.fillStyle = "#0a0d12";
     this.bctx.fillRect(0, 0, this.bw, this.bh);
 
@@ -210,9 +212,11 @@ export class Waterfall {
       let r = 10, g = 13, b = 18;
       if (i >= 0) {
         const db = dbSpectrum[i];
-        const t = Math.max(0, Math.min(1, (db - DB_MIN) / (DB_MAX - DB_MIN)));
-        const c = magnitudeColor(t);
-        r = c[0]; g = c[1]; b = c[2];
+        if (db > DB_MIN) {
+          const t = Math.max(0, Math.min(1, (db - DB_MIN) / (DB_MAX - DB_MIN)));
+          const c = magnitudeColor(t);
+          r = c[0]; g = c[1]; b = c[2];
+        }
       }
       for (let s = 0; s < step; s++) {
         const o = (y * step + s) * 4;

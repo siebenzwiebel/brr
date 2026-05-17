@@ -111,7 +111,7 @@
       <div class="panel" id="matchPanel">
         <h2>Treffer-Liste <span id="matchHint" class="hint"></span></h2>
         <div id="matchBanner" class="match-banner" hidden></div>
-        <table id="matchTable" class="match">
+        <table id="matchTable" class="match" hidden>
           <thead>
             <tr>
               <th>Scheibe</th>
@@ -122,6 +122,9 @@
           </thead>
           <tbody></tbody>
         </table>
+        <p id="matchEmpty" class="hint empty-state">
+          Noch kein Anschlag. Mikrofon starten und Scheibe anschlagen.
+        </p>
       </div>
 
       <div class="panel" id="libraryPanel">

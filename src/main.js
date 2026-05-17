@@ -55,6 +55,8 @@ const els = {
   matchBanner: $("matchBanner"),
   matchHint: $("matchHint"),
 
+  matchEmpty: $("matchEmpty"),
+
   search: $("search"),
   discList: $("discList"),
   emptyHint: $("emptyHint"),
@@ -284,12 +286,32 @@ function drawFrozenEmpty() {
   const { ctx, w, h } = setupCanvas(els.frozenCanvas);
   ctx.fillStyle = "#0a0d12";
   ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = "rgba(230,237,243,0.4)";
-  ctx.font = "13px ui-monospace, monospace";
+  ctx.fillStyle = "rgba(230,237,243,0.45)";
   ctx.textAlign = "center";
+  ctx.font = "24px ui-monospace, monospace";
   ctx.fillText("♪", w / 2, h / 2 - 8);
-  ctx.fillText("Schlag eine Scheibe an — der Anschlag erscheint hier.", w / 2, h / 2 + 14);
+  ctx.font = "12px -apple-system, system-ui, sans-serif";
+  ctx.fillText("Schlag eine Scheibe an,", w / 2, h / 2 + 18);
+  ctx.fillStyle = "rgba(230,237,243,0.3)";
+  ctx.fillText("der Anschlag erscheint hier.", w / 2, h / 2 + 36);
   ctx.textAlign = "start";
+}
+
+function drawIdleSpectrum() {
+  // Show only a grid so the empty state doesn't look broken.
+  const sr = audio.isRunning ? audio.sampleRate : 48000;
+  const len = audio.isRunning ? audio.binCount : 2048;
+  const empty = new Float32Array(len).fill(-110);
+  drawSpectrum(els.spectrumCanvas, empty, sr);
+}
+
+function drawIdleWaterfall() {
+  const sr = audio.isRunning ? audio.sampleRate : 48000;
+  const len = audio.isRunning ? audio.binCount : 2048;
+  const empty = new Float32Array(len).fill(-110);
+  // Push the empty column a few times so the entire visible waterfall
+  // is initialised with the dark color and the axis labels show.
+  waterfall.push(empty, sr);
 }
 
 // ---- save flow ----------------------------------------------------------
@@ -393,15 +415,20 @@ function renderMatchTable(ranked) {
   tbody.innerHTML = "";
   if (!ranked.length) {
     els.matchHint.textContent = "Bibliothek leer";
+    els.matchTable.hidden = true;
+    els.matchEmpty.hidden = false;
+    els.matchEmpty.textContent = "Bibliothek leer. Im Einlernen-Modus speichern, dann wird hier verglichen.";
     return;
   }
+  els.matchTable.hidden = false;
+  els.matchEmpty.hidden = true;
   const top = ranked[0];
   const topLevel = matchLevel(top.combined);
   els.matchHint.textContent = `${ranked.length} Scheibe${ranked.length === 1 ? "" : "n"}`;
 
   // Banner
   if (topLevel === "weak") {
-    showBanner("Kein guter Treffer. Wenn das eine neue Scheibe ist: zum „Einlernen"-Modus wechseln und speichern.", "weak");
+    showBanner("Kein guter Treffer. Wenn das eine neue Scheibe ist: zum 'Einlernen'-Modus wechseln und speichern.", "weak");
   } else if (topLevel === "good") {
     showBanner(`Treffer: ${top.disc.name} (${pct(top.combined)})`, "good");
   } else {
@@ -454,6 +481,9 @@ function clearMatch() {
   els.matchHint.textContent = "";
   els.matchBanner.hidden = true;
   els.matchHero.hidden = true;
+  els.matchTable.hidden = true;
+  els.matchEmpty.hidden = false;
+  els.matchEmpty.textContent = "Noch kein Anschlag. Mikrofon starten und Scheibe anschlagen.";
 }
 
 function showBanner(text, level) {
@@ -545,7 +575,7 @@ function renderDiscList() {
   ul.innerHTML = "";
   const filtered = store.search(searchQuery);
   els.libCount.textContent = store.count
-    ? `${store.count}/${store.takeCount}`
+    ? `${store.count} Scheibe${store.count === 1 ? "" : "n"} · ${store.takeCount} Take${store.takeCount === 1 ? "" : "s"}`
     : "";
   els.emptyHint.hidden = store.count > 0;
   els.exportBtn.disabled = store.count === 0;
@@ -724,7 +754,7 @@ function buildDiscDetail(d) {
   // Delete disc
   const delDisc = document.createElement("button");
   delDisc.type = "button";
-  delDisc.className = "danger small";
+  delDisc.className = "danger small del-disc-btn";
   delDisc.textContent = "Scheibe löschen";
   delDisc.addEventListener("click", () => {
     if (!confirm(`"${d.name}" mit ${d.takes.length} Take${d.takes.length === 1 ? "" : "s"} löschen?`)) return;
@@ -846,5 +876,7 @@ window.addEventListener("resize", () => {
 renderDiscList();
 clearMatch();
 drawFrozenEmpty();
+drawIdleSpectrum();
+drawIdleWaterfall();
 drawFluxMeter(els.fluxCanvas, lastFluxState);
 applyStagingMode();
