@@ -7,84 +7,148 @@
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <header>
-    <h1>Scheiben-Spektrum</h1>
-    <div class="controls">
-      <button id="micBtn" class="primary">Mikrofon starten</button>
-      <span id="status" class="status" role="status" aria-live="polite">bereit</span>
-      <label class="inline">
-        Empfindlichkeit
-        <input id="sensitivity" type="range" min="1.5" max="8" step="0.1" value="3.5" />
-      </label>
-      <label class="inline">
-        FFT
-        <select id="fftSize">
-          <option value="2048">2048</option>
-          <option value="4096" selected>4096</option>
-          <option value="8192">8192</option>
-          <option value="16384">16384</option>
-        </select>
-      </label>
+  <header class="app-header">
+    <div class="brand">Scheiben-Spektrum</div>
+
+    <div class="mode-tabs" role="tablist" aria-label="Modus">
+      <button id="modeEnroll" class="mode-tab active" role="tab" aria-selected="true" type="button">
+        Einlernen
+      </button>
+      <button id="modeIdentify" class="mode-tab" role="tab" aria-selected="false" type="button">
+        Erkennen
+      </button>
     </div>
+
+    <div class="header-actions">
+      <button id="micBtn" class="primary mic-btn" type="button">Mikrofon starten</button>
+      <span id="status" class="status" role="status" aria-live="polite">Bereit</span>
+    </div>
+
+    <details class="advanced" id="advancedPanel">
+      <summary>Erweitert</summary>
+      <div class="advanced-grid">
+        <label class="inline">
+          Empfindlichkeit
+          <input id="sensitivity" type="range" min="1.5" max="8" step="0.1" value="3.5"
+                 aria-label="Empfindlichkeit (Sigma über Baseline)" />
+          <span id="sensitivityVal" class="mono small">3.5σ</span>
+        </label>
+        <label class="inline">
+          FFT
+          <select id="fftSize">
+            <option value="2048">2048</option>
+            <option value="4096" selected>4096</option>
+            <option value="8192">8192</option>
+            <option value="16384">16384</option>
+          </select>
+        </label>
+        <button id="calibrateBtn" type="button">Ruhe-Kalibrierung (3 s)</button>
+        <span id="liveInfo" class="hint mono small"></span>
+      </div>
+    </details>
   </header>
+
+  <div id="matchHero" class="match-hero" hidden aria-live="polite">
+    <div class="hero-thumb-wrap">
+      <img id="heroThumb" class="hero-thumb" alt="" hidden />
+      <div id="heroThumbPlaceholder" class="hero-thumb placeholder">♪</div>
+    </div>
+    <div class="hero-text">
+      <div class="hero-label" id="heroLabel">Treffer</div>
+      <div class="hero-name" id="heroName">—</div>
+    </div>
+    <div class="hero-score-wrap">
+      <div class="hero-score" id="heroScore">—</div>
+      <div class="hero-detail" id="heroDetail"></div>
+    </div>
+    <button id="heroClose" class="hero-close" type="button" aria-label="Banner schließen">×</button>
+  </div>
 
   <main>
     <section class="viz">
-      <div class="panel">
-        <h2>Live-Spektrum <span id="liveInfo" class="hint"></span></h2>
-        <canvas id="spectrumCanvas" aria-label="Live-Spektrum"></canvas>
-      </div>
-      <div class="panel">
-        <h2>Wasserfall <span class="hint">(neueste rechts)</span></h2>
-        <canvas id="waterfallCanvas" aria-label="Spektrogramm"></canvas>
-      </div>
       <div class="panel staging" id="stagingPanel">
-        <h2>Letzter Anschlag <span id="frozenInfo" class="hint">(noch nichts erfasst)</span></h2>
+        <h2>
+          Letzter Anschlag
+          <span id="frozenInfo" class="hint">noch nichts erfasst</span>
+        </h2>
         <canvas id="frozenCanvas" aria-label="Eingefrorenes Spektrum"></canvas>
         <div id="frozenMeta" class="meta" aria-live="polite"></div>
-        <div class="row" id="stagingControls" hidden>
-          <input id="recName" type="text" placeholder="Name (z.B. Stern A)" autocomplete="off" />
-          <button id="saveBtn" class="primary">Als Template speichern</button>
+        <div class="row staging-controls" id="stagingControls" hidden>
+          <label class="inline disc-pick" hidden id="discPickWrap">
+            Speichern unter
+            <select id="discSelect">
+              <option value="__new__">+ Neue Scheibe</option>
+            </select>
+          </label>
+          <input id="recName" type="text" placeholder="Name der Scheibe"
+                 autocomplete="off" maxlength="80" aria-label="Name der Scheibe" />
+          <button id="saveBtn" class="primary" type="button">Speichern</button>
           <button id="playBtn" type="button">Anhören</button>
-          <button id="discardBtn" type="button">Verwerfen</button>
+          <button id="discardBtn" type="button" class="ghost">Verwerfen</button>
         </div>
         <p id="recHint" class="hint" aria-live="polite"></p>
+      </div>
+
+      <div class="panel">
+        <h2>Live-Spektrum</h2>
+        <canvas id="spectrumCanvas" aria-label="Live-Spektrum"></canvas>
+        <canvas id="fluxCanvas" class="flux-meter" aria-label="Flux-Meter"></canvas>
+      </div>
+
+      <div class="panel">
+        <h2>Wasserfall <span class="hint">neueste rechts</span></h2>
+        <canvas id="waterfallCanvas" aria-label="Spektrogramm"></canvas>
       </div>
     </section>
 
     <aside class="sidebar">
-      <div class="panel">
-        <h2>Match <span id="matchHint" class="hint"></span></h2>
+      <div class="panel" id="sessionPanel" hidden>
+        <h2>Session-Verlauf <span id="sessionCount" class="hint"></span></h2>
+        <ul id="sessionList" class="session-list" role="list"></ul>
+        <button id="clearSessionBtn" class="ghost small" type="button">Verlauf leeren</button>
+      </div>
+
+      <div class="panel" id="matchPanel">
+        <h2>Treffer-Liste <span id="matchHint" class="hint"></span></h2>
         <div id="matchBanner" class="match-banner" hidden></div>
         <table id="matchTable" class="match">
           <thead>
-            <tr><th>Template</th><th title="Peak-Distanz in Cent">Peaks</th><th title="Whitened log-Spektrum, ±100 cent toleriert">Spektrum</th></tr>
+            <tr>
+              <th>Scheibe</th>
+              <th class="num">Treffer</th>
+              <th class="num" title="Peak-Distanz in Cent">Peaks</th>
+              <th class="num" title="Whitened Log-Spektrum, ±100 Cent toleriert">Spektrum</th>
+            </tr>
           </thead>
           <tbody></tbody>
         </table>
       </div>
 
-      <div class="panel">
+      <div class="panel" id="libraryPanel">
         <h2>Bibliothek <span id="libCount" class="hint"></span></h2>
-        <ul id="templateList" class="templates"></ul>
-        <p id="emptyHint" class="hint">Bibliothek ist leer. Schlage eine Scheibe an und benenne den Anschlag, um ihn als Template zu speichern.</p>
-        <div class="row">
-          <button id="exportBtn" type="button">Export JSON</button>
-          <button id="importBtn" type="button">Import</button>
+        <input id="search" type="search" class="search" placeholder="Suchen …"
+               aria-label="Bibliothek durchsuchen" autocomplete="off" />
+        <ul id="discList" class="discs" role="list"></ul>
+        <p id="emptyHint" class="hint empty-state">
+          Bibliothek ist leer. Schlag eine Scheibe an, gib ihr einen Namen — fertig.
+        </p>
+        <div class="row library-actions">
+          <button id="exportBtn" type="button">Exportieren</button>
+          <button id="importBtn" type="button">Importieren</button>
           <input id="importFile" type="file" accept="application/json" hidden />
-          <button id="clearBtn" class="danger" type="button">Alle löschen</button>
+          <button id="clearBtn" class="danger" type="button">Alles löschen</button>
         </div>
       </div>
 
-      <div class="panel hint-panel">
-        <h2>Wie der Match funktioniert</h2>
+      <details class="panel hint-panel">
+        <summary><h2 class="inline-h2">Wie der Match funktioniert</h2></summary>
         <ul class="hint">
-          <li><b>Peaks</b>: Top-Resonanzen vergleichen, in Cent-Distanz (musikalisch logarithmisch). Robust gegen Lautstärke und Mic-Distanz.</li>
-          <li><b>Spektrum</b>: Whitened Log-Magnitude über die ganze Form, plus kleine Verschiebung (±100 Cent) erlaubt — fängt minimale Stimm­schwankungen ab.</li>
-          <li>Konsistenter Anschlagspunkt &amp; ähnliche Distanz zum Mic erhöhen die Treffer­quote drastisch.</li>
-          <li>Templates werden nur lokal im Browser gespeichert. Exportieren, um sie zu sichern.</li>
+          <li><b>Peaks</b>: Top-Resonanzen vergleichen in Cent-Distanz — robust gegen Lautstärke und Distanz zum Mic.</li>
+          <li><b>Spektrum</b>: Whitened Log-Magnitude, ±100 Cent toleriert, fängt kleine Stimmungs­drifts ab.</li>
+          <li>Mehrere Takes pro Scheibe stabilisieren das Match deutlich — App nimmt das beste Take.</li>
+          <li>Konsistenter Anschlagspunkt &amp; Mic-Distanz sind wichtiger als hohe Empfindlichkeit.</li>
         </ul>
-      </div>
+      </details>
     </aside>
   </main>
 

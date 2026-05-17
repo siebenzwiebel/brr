@@ -8,11 +8,12 @@
 //       During the window, keep the frame with the highest flux.
 //   - At the end of the window, emit `onCapture({ mag, sampleRate, t })`.
 //
-// Reset clears everything including the cached low-bin index.
+// Calibration mode: keeps the running stats updated but suppresses triggers,
+// so a user can establish a quiet baseline before recording for real.
 
 const HISTORY = 60;
 const MIN_FRAMES = 12;
-const WIN_FRAMES = 5;          // frames to search for the peak after a trigger
+const WIN_FRAMES = 5;
 const REFRACTORY_MS = 320;
 
 export class OnsetDetector {
@@ -26,13 +27,13 @@ export class OnsetDetector {
     this.lastSampleRate = 0;
     this.lastLen = 0;
 
-    // Search-window state
     this.searching = 0;
     this.bestFlux = 0;
     this.bestMag = null;
     this.bestSampleRate = 0;
 
-    // Caller-supplied
+    this.calibrationUntil = 0;     // performance.now() target
+
     this.onCapture = null;
   }
 
@@ -49,15 +50,27 @@ export class OnsetDetector {
     this.searching = 0;
     this.bestFlux = 0;
     this.bestMag = null;
+    this.calibrationUntil = 0;
   }
 
-  // Process one frame of linear magnitude (sqrt power).
-  // Returns { flux, score, capturing, energy }.
+  // Start a calibration window: triggers are suppressed for the next durationMs
+  // and we re-seed the running stats from scratch.
+  startCalibration(durationMs = 3000) {
+    this.history = [];
+    this.welN = 0; this.welMean = 0; this.welM2 = 0;
+    this.prevMag = null;
+    this.searching = 0;
+    this.bestMag = null;
+    this.calibrationUntil = performance.now() + durationMs;
+  }
+
+  get isCalibrating() { return performance.now() < this.calibrationUntil; }
+
+  // Returns { flux, score, capturing, calibrating, baseline, std, energy }.
   process(mag, sampleRate) {
-    if (!mag) return { flux: 0, score: 0, capturing: false, energy: 0 };
+    if (!mag) return { flux: 0, score: 0, capturing: false, calibrating: false, baseline: 0, std: 0, energy: 0 };
     const len = mag.length;
 
-    // Re-derive min-bin if geometry changed.
     if (len !== this.lastLen || sampleRate !== this.lastSampleRate) {
       const binHz = (sampleRate / 2) / len;
       this.minBin = Math.max(1, Math.round(80 / binHz));
@@ -70,8 +83,6 @@ export class OnsetDetector {
       this.welN = 0; this.welMean = 0; this.welM2 = 0;
     }
 
-    // Half-wave-rectified spectral flux on linear magnitude.
-    // Energy = sum of squared magnitudes in band (acts as a silence gate).
     let flux = 0;
     let energy = 0;
     if (this.prevMag && this.prevMag.length === len) {
@@ -87,15 +98,12 @@ export class OnsetDetector {
     if (!this.prevMag || this.prevMag.length !== len) this.prevMag = new Float32Array(len);
     this.prevMag.set(mag);
 
-    // Welford running mean/std on flux (only count "quiet" frames into baseline).
-    // We update unconditionally — the rare hit is a small contribution at HISTORY=60.
+    // Welford add
     this.welN++;
     const delta = flux - this.welMean;
     this.welMean += delta / this.welN;
     this.welM2 += delta * (flux - this.welMean);
     if (this.welN > HISTORY) {
-      // Pop oldest from welford by decrementing N and pulling toward current mean.
-      // (Exact removal requires the popped value, so use the history queue for that.)
       const popped = this.history.shift();
       const d2 = popped - this.welMean;
       this.welMean -= d2 / (this.welN - 1);
@@ -106,18 +114,12 @@ export class OnsetDetector {
 
     const std = this.welN > 1 ? Math.sqrt(Math.max(0, this.welM2 / (this.welN - 1))) : 1;
     const score = std > 1e-9 ? (flux - this.welMean) / std : 0;
-
-    // Silence gate: require absolute energy somewhat above the running baseline of energy.
-    // Cheap approximation: require energy > 4 * welMean^2 baseline-ish. We instead just
-    // require energy > a tiny epsilon. The flux baseline + std already handles "what's
-    // normal", so over-gating on energy is unnecessary.
     const energyOk = energy > 1e-7;
+    const calibrating = this.isCalibrating;
 
-    // Are we already searching for the peak?
     if (this.searching > 0) {
       if (flux > this.bestFlux) {
         this.bestFlux = flux;
-        // Copy mag now (the analyser buffer is reused next frame)
         if (!this.bestMag || this.bestMag.length !== len) this.bestMag = new Float32Array(len);
         this.bestMag.set(mag);
         this.bestSampleRate = sampleRate;
@@ -128,12 +130,12 @@ export class OnsetDetector {
         this.bestMag = null;
         if (this.onCapture) this.onCapture(out);
       }
-      return { flux, score, capturing: true, energy };
+      return { flux, score, capturing: true, calibrating, baseline: this.welMean, std, energy };
     }
 
-    // Trigger?
     const now = performance.now();
     if (
+      !calibrating &&
       this.welN >= MIN_FRAMES &&
       energyOk &&
       score > this.threshold &&
@@ -145,9 +147,9 @@ export class OnsetDetector {
       this.bestMag = new Float32Array(len);
       this.bestMag.set(mag);
       this.bestSampleRate = sampleRate;
-      return { flux, score, capturing: true, energy };
+      return { flux, score, capturing: true, calibrating, baseline: this.welMean, std, energy };
     }
 
-    return { flux, score, capturing: false, energy };
+    return { flux, score, capturing: false, calibrating, baseline: this.welMean, std, energy };
   }
 }
